@@ -95,7 +95,6 @@ class ReaderAccessibilityService : AccessibilityService() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         settings = SettingsStore(this)
         renderer = HighlightRenderer(this, settings)
-        feedback = WordFeedback(this)
         snapshotter = WordSnapshotter(this, resources.displayMetrics.density) { screenSize().x }
         snapshotter.onUpdated = {
             if (!gestureInFlight) {
@@ -103,9 +102,8 @@ class ReaderAccessibilityService : AccessibilityService() {
                 touchOverlay?.rehighlightIfActive()
             }
         }
-        
         settings.register(prefsListener)
-        
+        createButton()
         refreshForeground()
     }
 
@@ -176,8 +174,15 @@ class ReaderAccessibilityService : AccessibilityService() {
 
         // Called by the overlay when the highlighted word changes
     // Called by the overlay when the highlighted word changes
+    // Called by the overlay when the highlighted word changes
     fun onWordFeedback() {
-        if (!::feedback.isInitialized) return
+        if (!::feedback.isInitialized) {
+            feedback = try {
+                WordFeedback(this)
+            } catch (e: RuntimeException) {
+                return
+            }
+        }
         if (settings.vibrateOnWord &&
             kotlin.random.Random.nextInt(100) < settings.vibrateChance
         ) {
