@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Trace Reader</string>
+    <string name="service_desc">Highlights words under your finger in the reading apps you choose.</string>
+</resources>
