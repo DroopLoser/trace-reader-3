@@ -94,8 +94,10 @@ class ReaderAccessibilityService : AccessibilityService() {
         feedback = WordFeedback(this)
         snapshotter = WordSnapshotter(this, resources.displayMetrics.density) { screenSize().x }
         snapshotter.onUpdated = {
-            drawView?.invalidate()
-            touchOverlay?.rehighlightIfActive()
+            if (!gestureInFlight) {
+                drawView?.invalidate()
+                touchOverlay?.rehighlightIfActive()
+            }
         }
         snapshotter.onDebug = { s -> if (mode == Mode.ACTIVE) button.text = "Done · $s" }
         settings.register(prefsListener)
@@ -267,6 +269,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         scheduleSettle: Boolean = false
     ) {
         if (mode != Mode.ACTIVE) return
+        clearHighlight()
         val req = PendingReplay(paths, durationMs, refreshAfterMs, pauseAfter, scheduleSettle)
         if (gestureInFlight) {
             // Keep only the newest swipe. It runs as soon as the current gesture finishes.
