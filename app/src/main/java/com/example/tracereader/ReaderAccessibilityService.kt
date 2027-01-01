@@ -168,6 +168,16 @@ class ReaderAccessibilityService : AccessibilityService() {
     // ---- Public API for the overlays ----
 
     fun wordAt(x: Float, y: Float): WordBox? = snapshotter.findNear(x, y, dp(20f))
+
+        // The word to highlight for a touch. With "highlight above" on, it is the word on the line above.
+    fun wordForHighlight(x: Float, y: Float): WordBox? {
+        val under = wordAt(x, y) ?: return null
+        if (!settings.highlightAbove) return under
+        // Probe just above the word under the finger, at the same horizontal position
+        val h = under.rect.height()
+        val above = snapshotter.findNear(x, under.rect.top - h * 0.5f, h * 1.5f)
+        return above ?: under
+    }
         // True while a replayed gesture runs, or just after it ends. The overlay ignores touches then.
     fun replayBusy(): Boolean =
         gestureInFlight || SystemClock.uptimeMillis() - lastReplayEndAt < 100L
