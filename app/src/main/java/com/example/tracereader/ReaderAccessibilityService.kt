@@ -167,10 +167,19 @@ class ReaderAccessibilityService : AccessibilityService() {
     fun wordAt(x: Float, y: Float): WordBox? = snapshotter.findNear(x, y, dp(20f))
 
         // Called by the overlay when the highlighted word changes
+    // Called by the overlay when the highlighted word changes
     fun onWordFeedback() {
         if (!::feedback.isInitialized) return
-        if (settings.vibrateOnWord) feedback.vibrate()
-        if (settings.soundOnWord) feedback.playClick()
+        if (settings.vibrateOnWord &&
+            kotlin.random.Random.nextInt(100) < settings.vibrateChance
+        ) {
+            feedback.vibrate()
+        }
+        if (settings.soundOnWord &&
+            kotlin.random.Random.nextInt(100) < settings.soundChance
+        ) {
+            feedback.play(settings.soundType)
+        }
     }
     // Called by the overlay when a touch finds no word. Forces a fresh scan, rate-limited.
     fun requestRescan() {
