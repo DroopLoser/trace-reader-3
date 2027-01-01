@@ -151,6 +151,11 @@ class MainActivity : Activity() {
             isChecked = settings.replaySwipes
             setOnCheckedChangeListener { _, on -> settings.replaySwipes = on }
         })
+        root.addView(CheckBox(this).apply {
+            text = "Highlight the word above the finger"
+            isChecked = settings.highlightAbove
+            setOnCheckedChangeListener { _, on -> settings.highlightAbove = on }
+        })
 
                 // Feedback
         // Feedback
