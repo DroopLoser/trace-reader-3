@@ -12,7 +12,6 @@ private const val TAG_INK = 0xFF000000.toInt()
 private const val TAG_ON = 0xFF22A447.toInt()
 private const val TAG_DIM = 0xFF8A909A.toInt()
 
-// Chamfered shape. The right edge sits on the screen edge.
 private fun tagPath(left: Float, w: Float, h: Float, cut: Float): Path = Path().apply {
     moveTo(left + cut, 0f)
     lineTo(left + w, 0f)
@@ -23,12 +22,15 @@ private fun tagPath(left: Float, w: Float, h: Float, cut: Float): Path = Path().
     close()
 }
 
-// One view for both states. Collapsed, only the rightmost sliver is drawn.
-// Expanded, the whole tag is drawn. The window grows leftward from the same edge.
+// The view fills its window. The tag is drawn at topPx on the right edge.
+// Collapsed: a thin sliver. Expanded: the full tag.
 class SideTag(context: Context) : View(context) {
 
-    // Visible width of the collapsed sliver, in dp. Increase it to show more of the tab.
-    private val visibleDp = 14f
+    private val density = resources.displayMetrics.density
+    private val visibleW = 14f * density
+    private val expandedW = 150f * density
+    private val tagH = 56f * density
+    private val gearZone = 50f * density
 
     var expanded = false
         set(value) {
@@ -42,8 +44,12 @@ class SideTag(context: Context) : View(context) {
             invalidate()
         }
 
-    private val density = resources.displayMetrics.density
-    private val visibleW = visibleDp * density
+    var topPx = 0f
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TAG_BG }
     private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = TAG_INK
@@ -59,26 +65,36 @@ class SideTag(context: Context) : View(context) {
         contentDescription = "Highlight and settings"
     }
 
+    // True if (x, y), in window coordinates, lands on the tag
+    fun isInsideTag(x: Float, y: Float): Boolean {
+        val left = width - (if (expanded) expandedW else visibleW)
+        return x >= left && y >= topPx && y <= topPx + tagH
+    }
+
+    fun isOnGear(x: Float): Boolean = x >= width - gearZone
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
-        val h = height.toFloat()
-        val tagW = if (expanded) w else visibleW
+        val tagW = if (expanded) expandedW else visibleW
         val left = w - tagW
-        val cut = if (expanded) h * 0.25f else visibleW * 0.9f
-        canvas.drawPath(tagPath(left, tagW, h, cut), bgPaint)
-        if (!expanded) return
+        val cut = if (expanded) tagH * 0.25f else visibleW * 0.9f
 
-        // "play": green when highlighting is on, dimmed when off
-        textPaint.color = if (highlightOn) TAG_ON else TAG_DIM
-        val fm = textPaint.fontMetrics
-        val baseline = h / 2f - (fm.ascent + fm.descent) / 2f
-        canvas.drawText("play", left + 16f * density, baseline, textPaint)
+        canvas.save()
+        canvas.translate(0f, topPx)
+        canvas.drawPath(tagPath(left, tagW, tagH, cut), bgPaint)
+        if (expanded) {
+            // "play": green when highlighting is on, dimmed when off
+            textPaint.color = if (highlightOn) TAG_ON else TAG_DIM
+            val fm = textPaint.fontMetrics
+            val baseline = tagH / 2f - (fm.ascent + fm.descent) / 2f
+            canvas.drawText("play", left + 16f * density, baseline, textPaint)
 
-        // Divider and gear
-        val gearZone = 50f * density
-        val zoneLeft = w - gearZone
-        canvas.drawLine(zoneLeft, h * 0.25f, zoneLeft, h * 0.75f, inkPaint)
-        drawGear(canvas, zoneLeft + gearZone / 2f, h / 2f, h * 0.25f)
+            // Divider and gear
+            val zoneLeft = w - gearZone
+            canvas.drawLine(zoneLeft, tagH * 0.25f, zoneLeft, tagH * 0.75f, inkPaint)
+            drawGear(canvas, zoneLeft + gearZone / 2f, tagH / 2f, tagH * 0.25f)
+        }
+        canvas.restore()
     }
 
     // Eight rectangular teeth around a solid body, with a small hole in the middle
