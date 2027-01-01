@@ -7,6 +7,7 @@ import kotlin.random.Random
 
 enum class HighlightStyle(val label: String) {
     SOLID("Solid"),
+    SOLID_FULL("Solid (opaque)"),
     ROUNDED("Rounded"),
     GRADIENT("Gradient"),
     STRIPES("Stripes"),
@@ -14,6 +15,7 @@ enum class HighlightStyle(val label: String) {
     NOISE("Noise"),
     GLOW("Glow"),
     UNDERLINE("Underline")
+    
 }
 
 class SettingsStore(context: Context) {
