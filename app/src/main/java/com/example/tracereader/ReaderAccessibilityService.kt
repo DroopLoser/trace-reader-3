@@ -643,6 +643,25 @@ class ReaderAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun clampButton() {
+        val s = screenSize()
+        val w = if (button.width > 0) button.width else dp(120f).toInt()
+        val h = if (button.height > 0) button.height else dp(44f).toInt()
+        buttonLp.x = buttonLp.x.coerceIn(0, maxOf(0, s.x - w))
+        buttonLp.y = buttonLp.y.coerceIn(0, maxOf(0, s.y - h))
+    }
+
+    private fun addButton() {
+        buttonAttached = safeAdd(button, buttonLp)
+    }
+
+    private fun removeButton() {
+        if (buttonAttached) {
+            safeRemove(button)
+            buttonAttached = false
+        }
+    }
+
 
         // ---- Side tab menu ----
 
