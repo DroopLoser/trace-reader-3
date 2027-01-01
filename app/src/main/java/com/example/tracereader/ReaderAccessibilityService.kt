@@ -110,7 +110,7 @@ class ReaderAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || !::settings.isInitialized) return
+        if (event == null || !::settings.isInitialized || !::button.isInitialized) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 refreshForeground()
@@ -532,6 +532,7 @@ class ReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun setButtonVisible(visible: Boolean) {
+        if (!::button.isInitialized) return
         val want = if (visible) View.VISIBLE else View.GONE
         if (button.visibility != want) button.visibility = want
     }
