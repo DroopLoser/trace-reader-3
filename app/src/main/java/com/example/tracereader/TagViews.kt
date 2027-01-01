@@ -71,12 +71,15 @@ class SideTag(context: Context) : View(context) {
     private fun tagTop(): Float = if (expanded) topPx else 0f
 
     // True if (x, y), in window coordinates, lands on the tag
+    // True if x, in window coordinates, is on the gear part of the open tag
+    
+    
     fun isInsideTag(x: Float, y: Float): Boolean {
         val left = width - (if (expanded) expandedW else visibleW)
         val top = tagTop()
         return x >= left && y >= top && y <= top + tagH
     }
-
+    fun isOnGear(x: Float): Boolean = x >= width - gearZone
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val tagW = if (expanded) expandedW else visibleW
