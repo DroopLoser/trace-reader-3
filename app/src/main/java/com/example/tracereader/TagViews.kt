@@ -4,8 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Typeface
 import android.view.View
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val TAG_BG = 0xFFC8D0DA.toInt()
 private const val TAG_INK = 0xFF000000.toInt()
@@ -22,6 +23,17 @@ private fun tagPath(left: Float, w: Float, h: Float, cut: Float): Path = Path().
     close()
 }
 
+// Four-point sparkle centred on (cx, cy) with radius r
+private fun sparklePath(cx: Float, cy: Float, r: Float): Path = Path().apply {
+    val k = r * 0.2f
+    moveTo(cx, cy - r)
+    quadTo(cx + k, cy - k, cx + r, cy)
+    quadTo(cx + k, cy + k, cx, cy + r)
+    quadTo(cx - k, cy + k, cx - r, cy)
+    quadTo(cx - k, cy - k, cx, cy - r)
+    close()
+}
+
 // The view fills its window. The tag sits on the right edge, at topPx when expanded.
 class SideTag(context: Context) : View(context) {
 
@@ -29,9 +41,14 @@ class SideTag(context: Context) : View(context) {
     private val visibleW = 14f * density
     private val tagH = 56f * density
     private val pad = 16f * density
-    // Equal spacing: play | gap | divider | gap | gear
+    // Equal spacing: icon | gap | divider | gap | gear
     private val gap = 12f * density
     private val gearR = tagH * 0.25f
+    // Sparkle-with-rays icon sizes
+    private val sparkR = 10f * density
+    private val rayIn = 16f * density
+    private val rayOut = 20f * density
+    private val iconW = 44f * density
 
     var expanded = false
         set(value) {
@@ -57,26 +74,27 @@ class SideTag(context: Context) : View(context) {
         strokeWidth = 2f * density
     }
     private val holePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TAG_BG }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
-        textSize = 22f * density
+    private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+        strokeCap = Paint.Cap.ROUND
     }
 
     init {
         contentDescription = "Highlight and settings"
     }
 
-    private fun textWidth(): Float = textPaint.measureText("play")
-
-    // Padding, word, gap, divider, gap, gear, padding
-    private fun expandedWidth(): Float = pad + textWidth() + gap + gap + 2f * gearR + pad
+    private fun expandedWidth(): Float = pad + iconW + gap + gap + 2f * gearR + pad
 
     private fun tagWidth(): Float = if (expanded) expandedWidth() else visibleW
 
     private fun tagTop(): Float = if (expanded) topPx else 0f
 
     // Positions measured from the tag's left edge
-    private fun dividerX(left: Float): Float = left + pad + textWidth() + gap
+    private fun dividerX(left: Float): Float = left + pad + iconW + gap
 
     private fun gearCx(left: Float): Float = dividerX(left) + gap + gearR
 
@@ -103,11 +121,13 @@ class SideTag(context: Context) : View(context) {
         canvas.translate(0f, tagTop())
         canvas.drawPath(tagPath(left, tagW, tagH, cut), bgPaint)
         if (expanded) {
-            // "play": green when highlighting is on, dimmed when off
-            textPaint.color = if (highlightOn) TAG_ON else TAG_DIM
-            val fm = textPaint.fontMetrics
-            val baseline = tagH / 2f - (fm.ascent + fm.descent) / 2f
-            canvas.drawText("play", left + pad, baseline, textPaint)
+            // Sparkle with rays: green when highlighting is on, dimmed when off
+            val iconColor = if (highlightOn) TAG_ON else TAG_DIM
+            sparkPaint.color = iconColor
+            rayPaint.color = iconColor
+            val cx = left + pad + iconW / 2f
+            val cy = tagH / 2f
+            drawSparkleWithRays(canvas, cx, cy)
 
             // Divider and gear, each one gap apart
             val dx = dividerX(left)
@@ -115,6 +135,21 @@ class SideTag(context: Context) : View(context) {
             drawGear(canvas, gearCx(left), tagH / 2f, gearR)
         }
         canvas.restore()
+    }
+
+    // Eight rays around a sparkle, in the same style as the reference sketch
+    private fun drawSparkleWithRays(canvas: Canvas, cx: Float, cy: Float) {
+        for (i in 0 until 8) {
+            val angle = Math.toRadians(i * 45.0)
+            val c = cos(angle).toFloat()
+            val s = sin(angle).toFloat()
+            canvas.drawLine(
+                cx + c * rayIn, cy + s * rayIn,
+                cx + c * rayOut, cy + s * rayOut,
+                rayPaint
+            )
+        }
+        canvas.drawPath(sparklePath(cx, cy, sparkR), sparkPaint)
     }
 
     // Eight rectangular teeth around a solid body, with a small hole in the middle
