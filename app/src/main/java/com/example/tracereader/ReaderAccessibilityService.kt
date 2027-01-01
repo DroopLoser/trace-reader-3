@@ -76,6 +76,7 @@ class ReaderAccessibilityService : AccessibilityService() {
     private val autoResumeRunnable = Runnable { onAutoResumeTick() }
     private var pendingExitRunnable: Runnable? = null
     private var replayWatchdog: Runnable? = null
+    private lateinit var feedback: WordFeedback
     private var pendingReplay: PendingReplay? = null
     private var replayToken = 0
 
@@ -90,6 +91,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         settings = SettingsStore(this)
         renderer = HighlightRenderer(this, settings)
+        feedback = WordFeedback(this)
         snapshotter = WordSnapshotter(this, resources.displayMetrics.density) { screenSize().x }
         snapshotter.onUpdated = {
             drawView?.invalidate()
@@ -153,6 +155,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         if (::button.isInitialized) removeButton()
         if (::snapshotter.isInitialized) snapshotter.shutdown()
         if (::renderer.isInitialized) renderer.release()
+        if (::feedback.isInitialized) feedback.release()
         mode = Mode.OFF
         super.onDestroy()
     }
@@ -161,7 +164,13 @@ class ReaderAccessibilityService : AccessibilityService() {
 
     fun wordAt(x: Float, y: Float): WordBox? = snapshotter.findNear(x, y, dp(20f))
 
-        // Called by the overlay when a touch finds no word. Forces a fresh scan, rate-limited.
+        // Called by the overlay when the highlighted word changes
+    fun onWordFeedback() {
+        if (!::feedback.isInitialized) return
+        if (settings.vibrateOnWord) feedback.vibrate()
+        if (settings.soundOnWord) feedback.playClick()
+    }
+    // Called by the overlay when a touch finds no word. Forces a fresh scan, rate-limited.
     fun requestRescan() {
         val now = SystemClock.uptimeMillis()
         if (mode == Mode.ACTIVE && now - lastScanStartAt >= MIN_SCAN_INTERVAL_MS) {
