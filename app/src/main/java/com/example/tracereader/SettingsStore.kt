@@ -28,6 +28,9 @@ class SettingsStore(context: Context) {
         const val KEY_SWIPES = "replay_swipes"
         const val KEY_VIBRATE = "vibrate_on_word"
         const val KEY_SOUND = "sound_on_word"
+        const val KEY_SOUND_TYPE = "sound_type"
+        const val KEY_VIBRATE_CHANCE = "vibrate_chance"
+        const val KEY_SOUND_CHANCE = "sound_chance"
         const val KEY_BTN_X = "button_x_dp"
         const val KEY_BTN_Y = "button_y_dp"
 
@@ -118,6 +121,27 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_SOUND, false)
         set(v) {
             prefs.edit().putBoolean(KEY_SOUND, v).apply()
+        }
+        var soundType: SoundType
+        get() = SoundType.values()
+            .firstOrNull { it.name == prefs.getString(KEY_SOUND_TYPE, null) }
+            ?: SoundType.WOOD
+        set(v) {
+            prefs.edit().putString(KEY_SOUND_TYPE, v.name).apply()
+        }
+
+    // Percent chance (0 to 100) that a vibration happens on each new word
+    var vibrateChance: Int
+        get() = prefs.getInt(KEY_VIBRATE_CHANCE, 100)
+        set(v) {
+            prefs.edit().putInt(KEY_VIBRATE_CHANCE, v).apply()
+        }
+
+    // Percent chance (0 to 100) that the sound plays on each new word
+    var soundChance: Int
+        get() = prefs.getInt(KEY_SOUND_CHANCE, 100)
+        set(v) {
+            prefs.edit().putInt(KEY_SOUND_CHANCE, v).apply()
         }
 
     fun register(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
