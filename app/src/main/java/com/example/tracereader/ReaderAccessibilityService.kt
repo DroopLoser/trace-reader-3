@@ -81,6 +81,7 @@ class ReaderAccessibilityService : AccessibilityService() {
     private var replayWatchdog: Runnable? = null
     private lateinit var feedback: WordFeedback
     private var pendingReplay: PendingReplay? = null
+    private var lastReplayEndAt = 0L
     private var replayToken = 0
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -169,6 +170,9 @@ class ReaderAccessibilityService : AccessibilityService() {
     // ---- Public API for the overlays ----
 
     fun wordAt(x: Float, y: Float): WordBox? = snapshotter.findNear(x, y, dp(20f))
+        // True while a replayed gesture runs, or just after it ends. The overlay ignores touches then.
+    fun replayBusy(): Boolean =
+        gestureInFlight || SystemClock.uptimeMillis() - lastReplayEndAt < 400L
 
         // Called by the overlay when the highlighted word changes
     // Called by the overlay when the highlighted word changes
@@ -338,6 +342,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         // Ignore late callbacks from an earlier gesture
         if (token != replayToken || !gestureInFlight) return
         gestureInFlight = false
+        lastReplayEndAt = SystemClock.uptimeMillis()
         replayWatchdog?.let { handler.removeCallbacks(it) }
         replayWatchdog = null
 
