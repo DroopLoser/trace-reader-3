@@ -27,6 +27,8 @@ class HighlightOverlay(private val service: ReaderAccessibilityService) : View(s
     private var moved = false
     private var multiTouch = false
     private var longPressFired = false
+        // Word last reported for feedback. Reset on each new touch.
+    private var lastHitKey: String? = null
 
     // Two-finger pinch state (screen coordinates)
     private var primaryId = MotionEvent.INVALID_POINTER_ID
@@ -208,7 +210,12 @@ class HighlightOverlay(private val service: ReaderAccessibilityService) : View(s
             service.requestRescan()
             return
         }
-        service.renderer.onWordChanged("${hit.word}@${hit.rect.left.toInt()},${hit.rect.top.toInt()}")
+        val key = "${hit.word}@${hit.rect.left.toInt()},${hit.rect.top.toInt()}"
+        if (key != lastHitKey) {
+            lastHitKey = key
+            service.onWordFeedback()
+        }
+        service.renderer.onWordChanged(key)
         service.showHighlight(hit.rect)
     }
 
@@ -228,6 +235,7 @@ class HighlightOverlay(private val service: ReaderAccessibilityService) : View(s
         primaryId = MotionEvent.INVALID_POINTER_ID
         secondaryId = MotionEvent.INVALID_POINTER_ID
         pinchRecorded = false
+        lastHitKey = null
     }
 
     override fun onDetachedFromWindow() {
