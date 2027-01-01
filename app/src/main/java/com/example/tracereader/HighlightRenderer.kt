@@ -63,6 +63,9 @@ class HighlightRenderer(context: Context, private val settings: SettingsStore) {
         gradient = null
     }
 
+        // Current highlight colour at full opacity. Used by the solid word mode.
+    fun solidColor(): Int = withAlpha(color, 0xFF)
+
     // Rect is in the drawing canvas's coordinates
     fun draw(canvas: Canvas, rect: RectF) {
         when (style) {
