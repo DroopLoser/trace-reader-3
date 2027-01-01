@@ -225,7 +225,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         }
         dispatchReplay(
             listOf(p),
-            (durationMs / 2).coerceIn(75L, 450L),
+            (durationMs * 3 / 4).coerceIn(75L, 900L),
             SWIPE_EARLY_REFRESH_MS,
             scheduleSettle = true
         )
