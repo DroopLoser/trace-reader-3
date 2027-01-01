@@ -24,7 +24,7 @@ class HighlightDrawView(private val service: ReaderAccessibilityService) : View(
     }
 
     // The word argument is accepted for compatibility with the overlay. It is not drawn.
-    fun show(rect: RectF, word: String) {
+    fun show(rect: RectF, word: String = "") {
         activeRect = RectF(rect)
         invalidate()
     }
