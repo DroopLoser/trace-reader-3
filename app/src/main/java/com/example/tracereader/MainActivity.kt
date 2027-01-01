@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.SeekBar
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -42,6 +43,31 @@ class MainActivity : Activity() {
             textSize = 17f
             setTypeface(null, Typeface.BOLD)
             setPadding(0, dp(24), 0, dp(4))
+        }
+
+        fun chanceRow(name: String, initial: Int, save: (Int) -> Unit): LinearLayout {
+            val label = TextView(this).apply {
+                text = "$name: $initial%"
+                textSize = 13f
+            }
+            val bar = SeekBar(this).apply {
+                max = 100
+                progress = initial
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
+                        label.text = "$name: $value%"
+                        if (fromUser) save(value)
+                    }
+
+                    override fun onStartTrackingTouch(sb: SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: SeekBar?) {}
+                })
+            }
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label)
+                addView(bar)
+            }
         }
 
         val root = LinearLayout(this).apply {
@@ -127,16 +153,37 @@ class MainActivity : Activity() {
         })
 
                 // Feedback
+        // Feedback
         root.addView(header("Feedback"))
         root.addView(Switch(this).apply {
             text = "Vibrate on each word"
             isChecked = settings.vibrateOnWord
             setOnCheckedChangeListener { _, on -> settings.vibrateOnWord = on }
         })
+        root.addView(chanceRow("Vibration chance", settings.vibrateChance) { settings.vibrateChance = it })
         root.addView(Switch(this).apply {
-            text = "Click sound on each word"
+            text = "Sound on each word"
             isChecked = settings.soundOnWord
             setOnCheckedChangeListener { _, on -> settings.soundOnWord = on }
+        })
+        root.addView(chanceRow("Sound chance", settings.soundChance) { settings.soundChance = it })
+
+        val soundTypes = SoundType.values()
+        root.addView(TextView(this).apply { text = "Sound"; textSize = 13f; setPadding(0, dp(8), 0, 0) })
+        root.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                soundTypes.map { it.label }
+            )
+            setSelection(soundTypes.indexOf(settings.soundType))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (soundTypes[position] != settings.soundType) settings.soundType = soundTypes[position]
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
         })
 
         // Reading apps
