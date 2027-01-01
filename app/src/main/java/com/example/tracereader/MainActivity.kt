@@ -126,6 +126,19 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> settings.replaySwipes = on }
         })
 
+                // Feedback
+        root.addView(header("Feedback"))
+        root.addView(Switch(this).apply {
+            text = "Vibrate on each word"
+            isChecked = settings.vibrateOnWord
+            setOnCheckedChangeListener { _, on -> settings.vibrateOnWord = on }
+        })
+        root.addView(Switch(this).apply {
+            text = "Click sound on each word"
+            isChecked = settings.soundOnWord
+            setOnCheckedChangeListener { _, on -> settings.soundOnWord = on }
+        })
+
         // Reading apps
         root.addView(header("Reading apps"))
         val selected = HashSet(settings.readingApps)
