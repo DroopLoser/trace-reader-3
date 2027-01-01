@@ -31,6 +31,7 @@ class SettingsStore(context: Context) {
         const val KEY_SOUND_TYPE = "sound_type"
         const val KEY_VIBRATE_CHANCE = "vibrate_chance"
         const val KEY_SOUND_CHANCE = "sound_chance"
+        const val KEY_HIGHLIGHT_ABOVE = "highlight_above"
         const val KEY_BTN_X = "button_x_dp"
         const val KEY_BTN_Y = "button_y_dp"
 
@@ -142,6 +143,13 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt(KEY_SOUND_CHANCE, 100)
         set(v) {
             prefs.edit().putInt(KEY_SOUND_CHANCE, v).apply()
+        }
+
+        // When on, the word on the line above the finger is highlighted instead of the one under it
+    var highlightAbove: Boolean
+        get() = prefs.getBoolean(KEY_HIGHLIGHT_ABOVE, false)
+        set(v) {
+            prefs.edit().putBoolean(KEY_HIGHLIGHT_ABOVE, v).apply()
         }
 
     fun register(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
