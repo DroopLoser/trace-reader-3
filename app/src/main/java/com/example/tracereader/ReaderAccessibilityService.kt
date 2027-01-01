@@ -598,7 +598,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         buttonLp.x = 0
         buttonLp.y = saved?.let { dp(it.second).toInt() } ?: (s.y / 3)
         clampButton()
-        buildPanel()
+        button.topPx = buttonLp.y.toFloat()
         addButton()
     }
 
@@ -607,7 +607,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         var downY = 0f
         var startY = 0
         var dragging = false
-        return View.OnTouchListener { v, e ->
+        return View.OnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downY = e.rawY
@@ -620,37 +620,26 @@ class ReaderAccessibilityService : AccessibilityService() {
                     if (dragging && !panelOpen) {
                         buttonLp.y = startY + dy.toInt()
                         clampButton()
+                        button.topPx = buttonLp.y.toFloat()
                         safeUpdate(button, buttonLp)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (dragging) {
-                        if (!panelOpen) settings.buttonPosDp = Pair(0f, buttonLp.y / density())
-                    } else {
-                        onTagTap(e.x, v.width)
+                    when {
+                        dragging -> {
+                            if (!panelOpen) settings.buttonPosDp = Pair(0f, buttonLp.y / density())
+                        }
+                        !panelOpen -> openPanel()
+                        !button.isInsideTag(e.x, e.y) -> closePanel()
+                        button.isOnGear(e.x) -> openSettings()
+                        else -> {
+                            closePanel()
+                            onButtonClicked()
+                        }
                     }
                 }
             }
             true
-        }
-    }
-
-    private fun clampButton() {
-        val s = screenSize()
-        val w = if (button.width > 0) button.width else dp(120f).toInt()
-        val h = if (button.height > 0) button.height else dp(44f).toInt()
-        buttonLp.x = buttonLp.x.coerceIn(0, maxOf(0, s.x - w))
-        buttonLp.y = buttonLp.y.coerceIn(0, maxOf(0, s.y - h))
-    }
-
-    private fun addButton() {
-        buttonAttached = safeAdd(button, buttonLp)
-    }
-
-    private fun removeButton() {
-        if (buttonAttached) {
-            safeRemove(button)
-            buttonAttached = false
         }
     }
 
@@ -661,19 +650,10 @@ class ReaderAccessibilityService : AccessibilityService() {
 
     // ---- Side tab menu ----
 
-    private lateinit var panelScrim: View
-    private var panelOpen = false
+    // ---- Side tab menu ----
 
-    private fun buildPanel() {
-        // Any tap outside the expanded tag closes it. That tap is not passed to the app.
-        panelScrim = View(this).apply {
-            setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_UP) closePanel()
-                true
-            }
-        }
-        updateHighlightLabel()
-    }
+    private var panelOpen = false
+    private var tagY = 0
 
     // "play" is green only while highlighting is on
     private fun updateHighlightLabel() {
@@ -681,43 +661,29 @@ class ReaderAccessibilityService : AccessibilityService() {
         button.highlightOn = mode == Mode.ACTIVE
     }
 
-    // Collapsed: a tap opens the tag. Expanded: a tap on "play" toggles highlighting, a tap on the gear opens settings.
-    private fun onTagTap(x: Float, viewWidth: Int) {
-        if (!panelOpen) {
-            openPanel()
-            return
-        }
-        if (x >= viewWidth - dp(50f)) {
-            openSettings()
-        } else {
-            closePanel()
-            onButtonClicked()
-        }
-    }
-
+    // Grows the same window to full screen. The tag stays at the same height and right edge.
     private fun openPanel() {
-        if (panelOpen || foregroundPkg == null) return
+        if (panelOpen || foregroundPkg == null || !buttonAttached) return
         panelOpen = true
         updateHighlightLabel()
-        // The scrim goes in first, so the expanded tag is drawn above it
-        if (!safeAdd(panelScrim, fullScreenParams())) {
-            panelOpen = false
-            return
-        }
-        // Re-add the tag above the scrim, widened to the full tag. Same height and right edge as the sliver.
-        safeRemove(button)
-        buttonAttached = false
+        tagY = buttonLp.y
+        button.topPx = tagY.toFloat()
         button.expanded = true
-        buttonLp.width = dp(150f).toInt()
-        addButton()
+        buttonLp.y = 0
+        buttonLp.width = WindowManager.LayoutParams.MATCH_PARENT
+        buttonLp.height = WindowManager.LayoutParams.MATCH_PARENT
+        safeUpdate(button, buttonLp)
     }
 
+    // Shrinks the window back to the sliver at the saved height
     private fun closePanel() {
         if (!panelOpen) return
         panelOpen = false
-        safeRemove(panelScrim)
         button.expanded = false
+        buttonLp.y = tagY
         buttonLp.width = dp(24f).toInt()
+        buttonLp.height = dp(56f).toInt()
+        button.topPx = tagY.toFloat()
         if (buttonAttached) safeUpdate(button, buttonLp)
     }
 
@@ -725,16 +691,6 @@ class ReaderAccessibilityService : AccessibilityService() {
         closePanel()
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-
-    private fun fullScreenParams(): WindowManager.LayoutParams =
-        WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        )
         
     // ---- Overlays ----
 
