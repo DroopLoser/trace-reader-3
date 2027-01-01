@@ -5,43 +5,36 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
-import android.view.MotionEvent
 import android.view.View
 
-// Colours from the reference design
 private const val TAG_BG = 0xFFC8D0DA.toInt()
 private const val TAG_INK = 0xFF000000.toInt()
 private const val TAG_ON = 0xFF22A447.toInt()
 private const val TAG_DIM = 0xFF8A909A.toInt()
 
-// Left corners are cut diagonally. The right side stays flush with the screen edge.
-private fun tagPath(w: Float, h: Float, cut: Float): Path = Path().apply {
-    moveTo(cut, 0f)
-    lineTo(w, 0f)
-    lineTo(w, h)
-    lineTo(cut, h)
-    lineTo(0f, h - cut)
-    lineTo(0f, cut)
+// Chamfered shape. The right edge sits on the screen edge.
+private fun tagPath(left: Float, w: Float, h: Float, cut: Float): Path = Path().apply {
+    moveTo(left + cut, 0f)
+    lineTo(left + w, 0f)
+    lineTo(left + w, h)
+    lineTo(left + cut, h)
+    lineTo(left, h - cut)
+    lineTo(left, cut)
     close()
 }
 
-// Narrow edge that peeks from the right side. Tap to open the menu.
-class EdgeTab(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TAG_BG }
+// One view for both states. Collapsed, only the rightmost sliver is drawn.
+// Expanded, the whole tag is drawn. The window grows leftward from the same edge.
+class SideTag(context: Context) : View(context) {
 
-    override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        canvas.drawPath(tagPath(w, h, minOf(w, h * 0.25f)), paint)
-    }
-}
+    // Visible width of the collapsed sliver, in dp. Increase it to show more of the tab.
+    private val visibleDp = 14f
 
-// Expanded menu: "play" (highlight toggle) | divider | gear (settings)
-class MenuTag(
-    context: Context,
-    private val onHighlight: () -> Unit,
-    private val onSettings: () -> Unit
-) : View(context) {
+    var expanded = false
+        set(value) {
+            field = value
+            invalidate()
+        }
 
     var highlightOn = false
         set(value) {
@@ -50,19 +43,17 @@ class MenuTag(
         }
 
     private val density = resources.displayMetrics.density
+    private val visibleW = visibleDp * density
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TAG_BG }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
-        textSize = 22f * density
-    }
     private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = TAG_INK
         strokeWidth = 2f * density
     }
     private val holePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TAG_BG }
-
-    // Width of the area on the right that holds the divider and gear
-    private fun gearZone(): Float = height * 0.9f
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
+        textSize = 22f * density
+    }
 
     init {
         contentDescription = "Highlight and settings"
@@ -71,18 +62,23 @@ class MenuTag(
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        canvas.drawPath(tagPath(w, h, h * 0.25f), bgPaint)
+        val tagW = if (expanded) w else visibleW
+        val left = w - tagW
+        val cut = if (expanded) h * 0.25f else visibleW * 0.9f
+        canvas.drawPath(tagPath(left, tagW, h, cut), bgPaint)
+        if (!expanded) return
 
         // "play": green when highlighting is on, dimmed when off
         textPaint.color = if (highlightOn) TAG_ON else TAG_DIM
         val fm = textPaint.fontMetrics
         val baseline = h / 2f - (fm.ascent + fm.descent) / 2f
-        canvas.drawText("play", 16f * density, baseline, textPaint)
+        canvas.drawText("play", left + 16f * density, baseline, textPaint)
 
-        // Divider and gear on the right
-        val zoneLeft = w - gearZone()
+        // Divider and gear
+        val gearZone = 50f * density
+        val zoneLeft = w - gearZone
         canvas.drawLine(zoneLeft, h * 0.25f, zoneLeft, h * 0.75f, inkPaint)
-        drawGear(canvas, zoneLeft + gearZone() / 2f, h / 2f, h * 0.25f)
+        drawGear(canvas, zoneLeft + gearZone / 2f, h / 2f, h * 0.25f)
     }
 
     // Eight rectangular teeth around a solid body, with a small hole in the middle
@@ -97,12 +93,5 @@ class MenuTag(
         }
         canvas.drawCircle(cx, cy, outer * 0.72f, inkPaint)
         canvas.drawCircle(cx, cy, outer * 0.3f, holePaint)
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_UP) {
-            if (e.x >= width - gearZone()) onSettings() else onHighlight()
-        }
-        return true
     }
 }
