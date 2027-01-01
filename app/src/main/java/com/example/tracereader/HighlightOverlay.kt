@@ -27,6 +27,8 @@ class HighlightOverlay(private val service: ReaderAccessibilityService) : View(s
     private var moved = false
     private var multiTouch = false
     private var longPressFired = false
+        // True for a whole touch sequence that started while a replayed gesture was running
+    private var ignoring = false
         // Word last reported for feedback. Reset on each new touch.
     private var lastHitKey: String? = null
 
@@ -55,6 +57,15 @@ class HighlightOverlay(private val service: ReaderAccessibilityService) : View(s
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            ignoring = service.replayBusy()
+        }
+        if (ignoring) {
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                ignoring = false
+            }
+            return true
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 resetGesture()
