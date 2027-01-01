@@ -53,7 +53,7 @@ class ReaderAccessibilityService : AccessibilityService() {
 
     private lateinit var snapshotter: WordSnapshotter
     private lateinit var wm: WindowManager
-    private lateinit var button: TextView
+    private lateinit var button: View
     private lateinit var buttonLp: WindowManager.LayoutParams
     private var buttonAttached = false
 
@@ -577,24 +577,15 @@ class ReaderAccessibilityService : AccessibilityService() {
     // ---- Button ----
 
     private fun createButton() {
-        button = TextView(this).apply {
-            text = "‹"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadii = floatArrayOf(dp(12f), dp(12f), 0f, 0f, 0f, 0f, dp(12f), dp(12f))
-                setColor(0xCC1D1A15.toInt())
-            }
+        button = EdgeTab(this).apply {
             contentDescription = "Highlight menu"
             visibility = View.GONE
             setOnTouchListener(dragListener())
         }
 
         buttonLp = WindowManager.LayoutParams(
-            dp(22f).toInt(),
-            dp(64f).toInt(),
+            dp(10f).toInt(),
+            dp(56f).toInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -668,46 +659,21 @@ class ReaderAccessibilityService : AccessibilityService() {
 
         // ---- Side tab menu ----
 
-    private lateinit var panel: LinearLayout
-    private lateinit var panelHighlight: TextView
+    // ---- Side tab menu ----
+
+    private lateinit var panel: MenuTag
     private lateinit var panelScrim: View
     private var panelOpen = false
 
     private fun buildPanel() {
-        panelHighlight = TextView(this).apply {
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundResource(R.drawable.toggle_bg)
-            setPadding(dp(18f).toInt(), dp(10f).toInt(), dp(18f).toInt(), dp(10f).toInt())
-            minimumHeight = dp(44f).toInt()
-            setOnClickListener {
+        panel = MenuTag(
+            this,
+            onHighlight = {
                 onButtonClicked()
                 closePanel()
-            }
-        }
-        val settingsItem = TextView(this).apply {
-            text = "Settings"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundResource(R.drawable.toggle_bg)
-            setPadding(dp(18f).toInt(), dp(10f).toInt(), dp(18f).toInt(), dp(10f).toInt())
-            minimumHeight = dp(44f).toInt()
-            setOnClickListener { openSettings() }
-        }
-        panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt())
-            addView(panelHighlight)
-            addView(
-                settingsItem,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6f).toInt() }
-            )
-        }
+            },
+            onSettings = { openSettings() }
+        )
         // Any tap outside the menu closes it. That tap is not passed to the app.
         panelScrim = View(this).apply {
             setOnTouchListener { _, e ->
@@ -718,13 +684,10 @@ class ReaderAccessibilityService : AccessibilityService() {
         updateHighlightLabel()
     }
 
+    // Keeps the "play" label green only while highlighting is on
     private fun updateHighlightLabel() {
-        if (!::panelHighlight.isInitialized) return
-        panelHighlight.text = when (mode) {
-            Mode.OFF -> "Highlight"
-            Mode.ACTIVE -> "Highlight: on"
-            Mode.PAUSED -> "Resume highlight"
-        }
+        if (!::panel.isInitialized) return
+        panel.highlightOn = mode == Mode.ACTIVE
     }
 
     private fun openPanel() {
@@ -733,10 +696,11 @@ class ReaderAccessibilityService : AccessibilityService() {
         updateHighlightLabel()
         button.visibility = View.GONE
         val s = screenSize()
-        val top = buttonLp.y.coerceIn(0, maxOf(0, s.y - dp(140f).toInt()))
+        val menuH = dp(56f).toInt()
+        val top = buttonLp.y.coerceIn(0, maxOf(0, s.y - menuH))
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(150f).toInt(),
+            menuH,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -745,7 +709,7 @@ class ReaderAccessibilityService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.END
             this.y = top
         }
-        // Scrim goes in first so the menu sits on top of it
+        // The scrim goes in first so the menu sits on top of it
         if (!safeAdd(panelScrim, fullScreenParams()) || !safeAdd(panel, lp)) {
             closePanel()
         }
@@ -773,7 +737,6 @@ class ReaderAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
-
     // ---- Overlays ----
 
     private fun attachOverlay() {
