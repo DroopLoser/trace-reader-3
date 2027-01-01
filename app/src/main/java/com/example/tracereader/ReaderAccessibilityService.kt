@@ -14,6 +14,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.widget.LinearLayout
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -99,7 +102,7 @@ class ReaderAccessibilityService : AccessibilityService() {
                 touchOverlay?.rehighlightIfActive()
             }
         }
-        snapshotter.onDebug = { s -> if (mode == Mode.ACTIVE) button.text = "Done · $s" }
+        
         settings.register(prefsListener)
         createButton()
         refreshForeground()
@@ -153,6 +156,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         pendingExitRunnable = null
         replayWatchdog = null
         if (::settings.isInitialized) settings.unregister(prefsListener)
+        closePanel()
         removeOverlay()
         if (::button.isInitialized) removeButton()
         if (::snapshotter.isInitialized) snapshotter.shutdown()
@@ -389,20 +393,20 @@ class ReaderAccessibilityService : AccessibilityService() {
                 cancelPendingWork()
                 removeOverlay()
                 snapshotter.clear()
-                button.text = "Highlight"
+                updateHighlightLabel()
                 pauseReason = null
             }
             Mode.ACTIVE -> {
                 attachOverlay()
                 snapshot()
-                button.text = "Done"
+                updateHighlightLabel()
                 pauseReason = null
             }
             Mode.PAUSED -> {
                 cancelPendingWork()
                 removeOverlay()
                 snapshotter.clear()
-                button.text = "Resume"
+                updateHighlightLabel()
             }
         }
     }
@@ -492,6 +496,7 @@ class ReaderAccessibilityService : AccessibilityService() {
     }
 
     private fun leaveReading() {
+        closePanel()
         foregroundPkg = null
         if (mode != Mode.OFF) setMode(Mode.OFF)
         setButtonVisible(false)
@@ -568,60 +573,57 @@ class ReaderAccessibilityService : AccessibilityService() {
 
     private fun createButton() {
         button = TextView(this).apply {
-            text = "Highlight"
-            textSize = 14f
+            text = "‹"
+            textSize = 20f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundResource(R.drawable.toggle_bg)
-            setPadding(dp(18f).toInt(), dp(10f).toInt(), dp(18f).toInt(), dp(10f).toInt())
-            minimumHeight = dp(44f).toInt()
-            contentDescription = "Highlight words"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(dp(12f), dp(12f), 0f, 0f, 0f, 0f, dp(12f), dp(12f))
+                setColor(0xCC1D1A15.toInt())
+            }
+            contentDescription = "Highlight menu"
             visibility = View.GONE
             setOnTouchListener(dragListener())
-            setOnClickListener { onButtonClicked() }
         }
 
         buttonLp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(22f).toInt(),
+            dp(64f).toInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.TOP or Gravity.END
         }
 
+        // The tab always sits on the right edge, so only its vertical position is saved
         val s = screenSize()
         val saved = settings.buttonPosDp
-        buttonLp.x = saved?.let { dp(it.first).toInt() } ?: (s.x - dp(150f).toInt())
-        buttonLp.y = saved?.let { dp(it.second).toInt() } ?: (s.y - dp(220f).toInt())
+        buttonLp.x = 0
+        buttonLp.y = saved?.let { dp(it.second).toInt() } ?: (s.y / 3)
         clampButton()
+        buildPanel()
         addButton()
     }
 
     private fun dragListener(): View.OnTouchListener {
         val slop = ViewConfiguration.get(this).scaledTouchSlop
-        var downX = 0f
         var downY = 0f
-        var startX = 0
         var startY = 0
         var dragging = false
-        return View.OnTouchListener { v, e ->
+        return View.OnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX
                     downY = e.rawY
-                    startX = buttonLp.x
                     startY = buttonLp.y
                     dragging = false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - downX
                     val dy = e.rawY - downY
-                    if (!dragging && hypot(dx, dy) > slop) dragging = true
+                    if (!dragging && Math.abs(dy) > slop) dragging = true
                     if (dragging) {
-                        buttonLp.x = startX + dx.toInt()
                         buttonLp.y = startY + dy.toInt()
                         clampButton()
                         safeUpdate(button, buttonLp)
@@ -629,9 +631,9 @@ class ReaderAccessibilityService : AccessibilityService() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragging) {
-                        settings.buttonPosDp = Pair(buttonLp.x / density(), buttonLp.y / density())
+                        settings.buttonPosDp = Pair(0f, buttonLp.y / density())
                     } else {
-                        v.performClick()
+                        openPanel()
                     }
                 }
             }
@@ -657,6 +659,115 @@ class ReaderAccessibilityService : AccessibilityService() {
             buttonAttached = false
         }
     }
+
+
+        // ---- Side tab menu ----
+
+    private lateinit var panel: LinearLayout
+    private lateinit var panelHighlight: TextView
+    private lateinit var panelScrim: View
+    private var panelOpen = false
+
+    private fun buildPanel() {
+        panelHighlight = TextView(this).apply {
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundResource(R.drawable.toggle_bg)
+            setPadding(dp(18f).toInt(), dp(10f).toInt(), dp(18f).toInt(), dp(10f).toInt())
+            minimumHeight = dp(44f).toInt()
+            setOnClickListener {
+                onButtonClicked()
+                closePanel()
+            }
+        }
+        val settingsItem = TextView(this).apply {
+            text = "Settings"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundResource(R.drawable.toggle_bg)
+            setPadding(dp(18f).toInt(), dp(10f).toInt(), dp(18f).toInt(), dp(10f).toInt())
+            minimumHeight = dp(44f).toInt()
+            setOnClickListener { openSettings() }
+        }
+        panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt())
+            addView(panelHighlight)
+            addView(
+                settingsItem,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6f).toInt() }
+            )
+        }
+        // Any tap outside the menu closes it. That tap is not passed to the app.
+        panelScrim = View(this).apply {
+            setOnTouchListener { _, e ->
+                if (e.actionMasked == MotionEvent.ACTION_UP) closePanel()
+                true
+            }
+        }
+        updateHighlightLabel()
+    }
+
+    private fun updateHighlightLabel() {
+        if (!::panelHighlight.isInitialized) return
+        panelHighlight.text = when (mode) {
+            Mode.OFF -> "Highlight"
+            Mode.ACTIVE -> "Highlight: on"
+            Mode.PAUSED -> "Resume highlight"
+        }
+    }
+
+    private fun openPanel() {
+        if (panelOpen || foregroundPkg == null) return
+        panelOpen = true
+        updateHighlightLabel()
+        button.visibility = View.GONE
+        val s = screenSize()
+        val top = buttonLp.y.coerceIn(0, maxOf(0, s.y - dp(140f).toInt()))
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            this.y = top
+        }
+        // Scrim goes in first so the menu sits on top of it
+        if (!safeAdd(panelScrim, fullScreenParams()) || !safeAdd(panel, lp)) {
+            closePanel()
+        }
+    }
+
+    private fun closePanel() {
+        if (!panelOpen) return
+        panelOpen = false
+        safeRemove(panel)
+        safeRemove(panelScrim)
+        if (foregroundPkg != null) button.visibility = View.VISIBLE
+    }
+
+    private fun openSettings() {
+        closePanel()
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun fullScreenParams(): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
 
     // ---- Overlays ----
 
