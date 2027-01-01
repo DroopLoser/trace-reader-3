@@ -22,15 +22,16 @@ private fun tagPath(left: Float, w: Float, h: Float, cut: Float): Path = Path().
     close()
 }
 
-// The view fills its window. The tag is drawn at topPx on the right edge.
-// Collapsed: a thin sliver. Expanded: the full tag.
+// The view fills its window. The tag sits on the right edge, at topPx when expanded.
 class SideTag(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val visibleW = 14f * density
-    private val expandedW = 150f * density
     private val tagH = 56f * density
-    private val gearZone = 50f * density
+    private val pad = 16f * density
+    // Equal spacing: play | gap | divider | gap | gear
+    private val gap = 12f * density
+    private val gearR = tagH * 0.25f
 
     var expanded = false
         set(value) {
@@ -65,24 +66,36 @@ class SideTag(context: Context) : View(context) {
         contentDescription = "Highlight and settings"
     }
 
-    // True if (x, y), in window coordinates, lands on the tag
-    // Vertical offset of the tag inside the window: the window itself when collapsed,
-    // or topPx when the window covers the full screen
+    private fun textWidth(): Float = textPaint.measureText("play")
+
+    // Padding, word, gap, divider, gap, gear, padding
+    private fun expandedWidth(): Float = pad + textWidth() + gap + gap + 2f * gearR + pad
+
+    private fun tagWidth(): Float = if (expanded) expandedWidth() else visibleW
+
     private fun tagTop(): Float = if (expanded) topPx else 0f
 
+    // Positions measured from the tag's left edge
+    private fun dividerX(left: Float): Float = left + pad + textWidth() + gap
+
+    private fun gearCx(left: Float): Float = dividerX(left) + gap + gearR
+
     // True if (x, y), in window coordinates, lands on the tag
-    // True if x, in window coordinates, is on the gear part of the open tag
-    
-    
     fun isInsideTag(x: Float, y: Float): Boolean {
-        val left = width - (if (expanded) expandedW else visibleW)
+        val left = width - tagWidth()
         val top = tagTop()
         return x >= left && y >= top && y <= top + tagH
     }
-    fun isOnGear(x: Float): Boolean = x >= width - gearZone
+
+    // True if x, in window coordinates, is on the gear side of the divider
+    fun isOnGear(x: Float): Boolean {
+        val left = width - tagWidth()
+        return x >= dividerX(left)
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
-        val tagW = if (expanded) expandedW else visibleW
+        val tagW = tagWidth()
         val left = w - tagW
         val cut = if (expanded) tagH * 0.25f else visibleW * 0.9f
 
@@ -94,12 +107,12 @@ class SideTag(context: Context) : View(context) {
             textPaint.color = if (highlightOn) TAG_ON else TAG_DIM
             val fm = textPaint.fontMetrics
             val baseline = tagH / 2f - (fm.ascent + fm.descent) / 2f
-            canvas.drawText("play", left + 16f * density, baseline, textPaint)
+            canvas.drawText("play", left + pad, baseline, textPaint)
 
-            // Divider and gear
-            val zoneLeft = w - gearZone
-            canvas.drawLine(zoneLeft, tagH * 0.25f, zoneLeft, tagH * 0.75f, inkPaint)
-            drawGear(canvas, zoneLeft + gearZone / 2f, tagH / 2f, tagH * 0.25f)
+            // Divider and gear, each one gap apart
+            val dx = dividerX(left)
+            canvas.drawLine(dx, tagH * 0.25f, dx, tagH * 0.75f, inkPaint)
+            drawGear(canvas, gearCx(left), tagH / 2f, gearR)
         }
         canvas.restore()
     }
