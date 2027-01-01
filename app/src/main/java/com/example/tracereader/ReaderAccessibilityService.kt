@@ -213,8 +213,8 @@ class ReaderAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun showHighlight(rect: RectF, word: String) {
-        drawView?.show(rect, word)
+    fun showHighlight(rect: RectF) {
+        drawView?.show(rect)
     }
 
     fun clearHighlight() {
