@@ -26,6 +26,8 @@ class SettingsStore(context: Context) {
         const val KEY_RANDOMIZER = "all_randomizer"
         const val KEY_TAPS = "replay_taps"
         const val KEY_SWIPES = "replay_swipes"
+        const val KEY_VIBRATE = "vibrate_on_word"
+        const val KEY_SOUND = "sound_on_word"
         const val KEY_BTN_X = "button_x_dp"
         const val KEY_BTN_Y = "button_y_dp"
 
@@ -104,6 +106,18 @@ class SettingsStore(context: Context) {
                 editor.putFloat(KEY_BTN_Y, v.second)
             }
             editor.apply()
+        }
+
+    var vibrateOnWord: Boolean
+        get() = prefs.getBoolean(KEY_VIBRATE, false)
+        set(v) {
+            prefs.edit().putBoolean(KEY_VIBRATE, v).apply()
+        }
+
+    var soundOnWord: Boolean
+        get() = prefs.getBoolean(KEY_SOUND, false)
+        set(v) {
+            prefs.edit().putBoolean(KEY_SOUND, v).apply()
         }
 
     fun register(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
