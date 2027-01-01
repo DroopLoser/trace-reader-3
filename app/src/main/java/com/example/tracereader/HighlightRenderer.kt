@@ -74,6 +74,11 @@ class HighlightRenderer(context: Context, private val settings: SettingsStore) {
                 paint.color = withAlpha(color, 0x80)
                 canvas.drawRect(rect, paint)
             }
+            HighlightStyle.SOLID_FULL -> {
+                paint.shader = null
+                paint.color = withAlpha(color, 0xFF)
+                canvas.drawRect(rect, paint)
+            }
             HighlightStyle.ROUNDED -> {
                 paint.shader = null
                 paint.color = withAlpha(color, 0x88)
