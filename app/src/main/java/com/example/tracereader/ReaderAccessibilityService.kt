@@ -172,7 +172,7 @@ class ReaderAccessibilityService : AccessibilityService() {
     fun wordAt(x: Float, y: Float): WordBox? = snapshotter.findNear(x, y, dp(20f))
         // True while a replayed gesture runs, or just after it ends. The overlay ignores touches then.
     fun replayBusy(): Boolean =
-        gestureInFlight || SystemClock.uptimeMillis() - lastReplayEndAt < 400L
+        gestureInFlight || SystemClock.uptimeMillis() - lastReplayEndAt < 200L
 
         // Called by the overlay when the highlighted word changes
     // Called by the overlay when the highlighted word changes
