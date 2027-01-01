@@ -66,12 +66,16 @@ class SideTag(context: Context) : View(context) {
     }
 
     // True if (x, y), in window coordinates, lands on the tag
+    // Vertical offset of the tag inside the window: the window itself when collapsed,
+    // or topPx when the window covers the full screen
+    private fun tagTop(): Float = if (expanded) topPx else 0f
+
+    // True if (x, y), in window coordinates, lands on the tag
     fun isInsideTag(x: Float, y: Float): Boolean {
         val left = width - (if (expanded) expandedW else visibleW)
-        return x >= left && y >= topPx && y <= topPx + tagH
+        val top = tagTop()
+        return x >= left && y >= top && y <= top + tagH
     }
-
-    fun isOnGear(x: Float): Boolean = x >= width - gearZone
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
@@ -80,7 +84,7 @@ class SideTag(context: Context) : View(context) {
         val cut = if (expanded) tagH * 0.25f else visibleW * 0.9f
 
         canvas.save()
-        canvas.translate(0f, topPx)
+        canvas.translate(0f, tagTop())
         canvas.drawPath(tagPath(left, tagW, tagH, cut), bgPaint)
         if (expanded) {
             // "play": green when highlighting is on, dimmed when off
