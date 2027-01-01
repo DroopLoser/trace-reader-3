@@ -53,7 +53,7 @@ class ReaderAccessibilityService : AccessibilityService() {
 
     private lateinit var snapshotter: WordSnapshotter
     private lateinit var wm: WindowManager
-    private lateinit var button: View
+    private lateinit var button: SideTag
     private lateinit var buttonLp: WindowManager.LayoutParams
     private var buttonAttached = false
 
@@ -105,7 +105,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         }
         
         settings.register(prefsListener)
-        createButton()
+        
         refreshForeground()
     }
 
@@ -577,14 +577,13 @@ class ReaderAccessibilityService : AccessibilityService() {
     // ---- Button ----
 
     private fun createButton() {
-        button = EdgeTab(this).apply {
-            contentDescription = "Highlight menu"
+        button = SideTag(this).apply {
             visibility = View.GONE
             setOnTouchListener(dragListener())
         }
 
         buttonLp = WindowManager.LayoutParams(
-            dp(10f).toInt(),
+            dp(24f).toInt(),
             dp(56f).toInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -594,7 +593,6 @@ class ReaderAccessibilityService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.END
         }
 
-        // The tab always sits on the right edge, so only its vertical position is saved
         val s = screenSize()
         val saved = settings.buttonPosDp
         buttonLp.x = 0
@@ -609,7 +607,7 @@ class ReaderAccessibilityService : AccessibilityService() {
         var downY = 0f
         var startY = 0
         var dragging = false
-        return View.OnTouchListener { _, e ->
+        return View.OnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downY = e.rawY
@@ -619,7 +617,7 @@ class ReaderAccessibilityService : AccessibilityService() {
                 MotionEvent.ACTION_MOVE -> {
                     val dy = e.rawY - downY
                     if (!dragging && Math.abs(dy) > slop) dragging = true
-                    if (dragging) {
+                    if (dragging && !panelOpen) {
                         buttonLp.y = startY + dy.toInt()
                         clampButton()
                         safeUpdate(button, buttonLp)
@@ -627,9 +625,9 @@ class ReaderAccessibilityService : AccessibilityService() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragging) {
-                        settings.buttonPosDp = Pair(0f, buttonLp.y / density())
+                        if (!panelOpen) settings.buttonPosDp = Pair(0f, buttonLp.y / density())
                     } else {
-                        openPanel()
+                        onTagTap(e.x, v.width)
                     }
                 }
             }
@@ -661,20 +659,13 @@ class ReaderAccessibilityService : AccessibilityService() {
 
     // ---- Side tab menu ----
 
-    private lateinit var panel: MenuTag
+    // ---- Side tab menu ----
+
     private lateinit var panelScrim: View
     private var panelOpen = false
 
     private fun buildPanel() {
-        panel = MenuTag(
-            this,
-            onHighlight = {
-                onButtonClicked()
-                closePanel()
-            },
-            onSettings = { openSettings() }
-        )
-        // Any tap outside the menu closes it. That tap is not passed to the app.
+        // Any tap outside the expanded tag closes it. That tap is not passed to the app.
         panelScrim = View(this).apply {
             setOnTouchListener { _, e ->
                 if (e.actionMasked == MotionEvent.ACTION_UP) closePanel()
@@ -684,43 +675,50 @@ class ReaderAccessibilityService : AccessibilityService() {
         updateHighlightLabel()
     }
 
-    // Keeps the "play" label green only while highlighting is on
+    // "play" is green only while highlighting is on
     private fun updateHighlightLabel() {
-        if (!::panel.isInitialized) return
-        panel.highlightOn = mode == Mode.ACTIVE
+        if (!::button.isInitialized) return
+        button.highlightOn = mode == Mode.ACTIVE
+    }
+
+    // Collapsed: a tap opens the tag. Expanded: a tap on "play" toggles highlighting, a tap on the gear opens settings.
+    private fun onTagTap(x: Float, viewWidth: Int) {
+        if (!panelOpen) {
+            openPanel()
+            return
+        }
+        if (x >= viewWidth - dp(50f)) {
+            openSettings()
+        } else {
+            closePanel()
+            onButtonClicked()
+        }
     }
 
     private fun openPanel() {
         if (panelOpen || foregroundPkg == null) return
         panelOpen = true
         updateHighlightLabel()
-        button.visibility = View.GONE
-        val s = screenSize()
-        val menuH = dp(56f).toInt()
-        val top = buttonLp.y.coerceIn(0, maxOf(0, s.y - menuH))
-        val lp = WindowManager.LayoutParams(
-            dp(150f).toInt(),
-            menuH,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            this.y = top
+        // The scrim goes in first, so the expanded tag is drawn above it
+        if (!safeAdd(panelScrim, fullScreenParams())) {
+            panelOpen = false
+            return
         }
-        // The scrim goes in first so the menu sits on top of it
-        if (!safeAdd(panelScrim, fullScreenParams()) || !safeAdd(panel, lp)) {
-            closePanel()
-        }
+        // Re-add the tag above the scrim, widened to the full tag. Same height and right edge as the sliver.
+        safeRemove(button)
+        buttonAttached = false
+        button.expanded = true
+        buttonLp.width = dp(150f).toInt()
+        addButton()
     }
 
     private fun closePanel() {
         if (!panelOpen) return
         panelOpen = false
-        safeRemove(panel)
         safeRemove(panelScrim)
-        if (foregroundPkg != null) button.visibility = View.VISIBLE
+        button.expanded = false
+        buttonLp.width = dp(24f).toInt()
+        if (buttonAttached) safeUpdate(button, buttonLp)
     }
 
     private fun openSettings() {
@@ -737,6 +735,7 @@ class ReaderAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
+        
     // ---- Overlays ----
 
     private fun attachOverlay() {
